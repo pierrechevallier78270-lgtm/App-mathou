@@ -364,11 +364,28 @@ async function sbAuth(path, body){
   if(!r.ok){ const m = j.error_description||j.msg||j.message||('Erreur '+r.status); const e = new Error(FR[m]||m); e.status = r.status; throw e; }
   return j;
 }
+/* La session reste ouverte : le jeton est renouvelé automatiquement, sans limite de durée.
+   On ne déconnecte que si le serveur refuse vraiment la session (jamais pour un souci de réseau). */
+let refreshing = null;
+function storedAuth(){ try{ return JSON.parse(localStorage.getItem(AUTHKEY)||'null'); }catch(e){ return null; } }
 async function token(force){
   if(!auth) throw new Error('nolog');
+  const st = storedAuth();   // un autre onglet a peut-être déjà renouvelé la session
+  if(st && st.refresh_token && st.expires_at > auth.expires_at) auth = st;
   if(force || Date.now() > auth.expires_at - 60000){
-    try{ setAuth(await sbAuth('token?grant_type=refresh_token', {refresh_token:auth.refresh_token})); }
-    catch(e){ if(e.status){ clearAuth(); toast('Session expirée : reconnectez-vous dans Réglages'); } throw e; }
+    if(!refreshing){
+      const rt = auth.refresh_token;
+      refreshing = (async()=>{
+        try{ setAuth(await sbAuth('token?grant_type=refresh_token', {refresh_token:rt})); }
+        catch(e){
+          if(!e.status || e.status>=500 || e.status===429) throw e;        // hors ligne ou serveur indisponible : on garde la session
+          const now = storedAuth();
+          if(now && now.refresh_token && now.refresh_token!==rt){ auth = now; return; }  // renouvelée ailleurs entre-temps
+          clearAuth(); toast('Session expirée : reconnectez-vous dans Réglages'); throw e;
+        }
+      })().finally(()=>{ refreshing = null; });
+    }
+    await refreshing;
   }
   return auth.access_token;
 }
@@ -956,10 +973,16 @@ function drawSettings(){
         <div class="small" id="syncInfo" style="margin-bottom:10px">${syncLabel()}</div>
         <div class="actions"><button class="btn primary" id="syncGo">Synchroniser maintenant</button><button class="btn ghost" id="logout">Se déconnecter</button></div>`
       : `<div class="small" style="margin-bottom:10px">Connectez-vous avec le même compte sur l’ordinateur du travail, le téléphone ou à la maison : les tâches s’enregistrent en ligne automatiquement.</div>
-        <input class="inp" id="lgEmail" type="email" autocomplete="username" placeholder="Adresse e-mail" style="margin-bottom:8px">
-        <input class="inp" id="lgPass" type="password" autocomplete="current-password" placeholder="Mot de passe (6 caractères minimum)" style="margin-bottom:10px">
-        <div class="actions"><button class="btn primary" id="login">Se connecter</button><button class="btn" id="signup">Créer le compte</button></div>
-        <div class="small" id="lgMsg" style="margin-top:8px"></div>`}
+        <form id="lgForm" method="post" action="#" autocomplete="on">
+          <input class="inp" id="lgEmail" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Adresse e-mail" value="${esc(lastEmail())}" style="margin-bottom:8px">
+          <div style="position:relative;margin-bottom:10px">
+            <input class="inp" id="lgPass" name="password" type="password" autocomplete="current-password" placeholder="Mot de passe" style="padding-right:96px">
+            <button type="button" class="btn ghost" id="lgShow" style="position:absolute;right:5px;top:5px;padding:6px 10px;font-size:13.5px">Afficher</button>
+          </div>
+          <div class="actions"><button type="submit" class="btn primary" id="login">Se connecter</button><button type="button" class="btn" id="signup">Créer le compte</button></div>
+        </form>
+        <div class="small" id="lgMsg" style="margin-top:8px"></div>
+        <div class="small" style="margin-top:8px">Une fois connectée, la session reste ouverte sur cet appareil, même après avoir fermé l’appli. Le téléphone propose d’enregistrer le mot de passe à la première connexion.</div>`}
     </div>
     <div class="sec"><h4>Niveaux et couleurs</h4>
       ${S.levels.map(l=>`<div class="setrow"><label class="colorbox" style="--c:${l.color}" title="Changer la couleur"><input type="color" data-lc="${l.id}" value="${l.color}"></label><input class="inp" data-ln="${l.id}" value="${esc(l.name)}"></div>`).join('')}
@@ -1019,8 +1042,15 @@ $('#sheet').addEventListener('click', e=>{
   else if(b.id==='sClose') hideSheet();
   else if(b.id==='syncGo') syncNow();
   else if(b.id==='logout'){ ask('Se déconnecter ? Les tâches restent sur cet appareil mais ne seront plus synchronisées.','Se déconnecter',()=>{ clearAuth(); drawSettings(); }); }
-  else if(b.id==='login' || b.id==='signup') doLogin(b.id==='signup');
+  else if(b.id==='signup') doLogin(true);
+  else if(b.id==='lgShow'){ const i=$('#lgPass'); i.type = i.type==='password'?'text':'password'; b.textContent = i.type==='password'?'Afficher':'Masquer'; }
 });
+function lastEmail(){ try{ return localStorage.getItem('mes-taches-cpe-email')||''; }catch(e){ return ''; } }
+$('#sheet').addEventListener('submit', e=>{ if(e.target.id==='lgForm'){ e.preventDefault(); doLogin(false); } });
+async function savePassword(email, pass){
+  // Chrome / Edge / Android : proposer d'enregistrer le mot de passe (Safari le propose seul après l'envoi du formulaire)
+  try{ if(window.PasswordCredential && navigator.credentials){ await navigator.credentials.store(new PasswordCredential({id:email, password:pass, name:email})); } }catch(e){}
+}
 async function doLogin(isSignup){
   const email = $('#lgEmail').value.trim(), pass = $('#lgPass').value, msg = $('#lgMsg');
   if(!email || !pass){ msg.textContent = 'Indiquez l’e-mail et le mot de passe.'; return; }
@@ -1033,6 +1063,8 @@ async function doLogin(isSignup){
     }else{
       setAuth(await sbAuth('token?grant_type=password', {email, password:pass}));
     }
+    try{ localStorage.setItem('mes-taches-cpe-email', email); }catch(e){}
+    savePassword(email, pass);
     drawSettings(); toast('Connectée : synchronisation en cours'); await syncNow(); render(); drawSettings();
   }catch(e){
     if(e.status) msg.textContent = e.message;
