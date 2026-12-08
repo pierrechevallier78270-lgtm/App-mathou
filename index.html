@@ -161,6 +161,16 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
 .day.on small{color:#f1e6d8}
 .qd input[type=time]{border:1.5px solid var(--line);border-radius:var(--r-sm);padding:5px 8px;font-size:15px;font-weight:600;color:var(--ink);background:#fff;outline:none}
 .qd input[type=time].on{border-color:var(--accent)}
+.love{background:linear-gradient(160deg,#fffaf4,#f6e9dc);width:calc(100% - 32px);max-width:440px;border-radius:24px;padding:26px 24px 22px;text-align:center;box-shadow:0 20px 50px rgba(47,31,22,.35);animation:lvin .45s ease}
+@keyframes lvin{from{transform:scale(.92) translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.love{animation:none}}
+.lv-top{font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--ink-soft)}
+.lv-heart{font-size:40px;color:#c9576b;line-height:1;margin:10px 0 6px}
+.lv-q{font-size:21px;line-height:1.4;font-style:italic;color:var(--ink);margin:6px 0 14px;font-family:Georgia,"Times New Roman",serif}
+.lv-s{font-weight:700;color:var(--accent);margin:0 0 20px}
+.lv-s::before{content:'— '}
+#loveOk{padding:12px 26px;font-size:16px}
+.lovelink{background:none;color:var(--ink-soft);font-size:15px;padding:0;margin-left:6px;text-decoration:underline dotted;text-underline-offset:3px}
 .empty{text-align:center;padding:50px 20px;color:var(--ink-soft)}
 .empty b{display:block;color:var(--ink);font-size:19px;margin-bottom:6px}
 
@@ -259,6 +269,15 @@ textarea.inp{min-height:76px;resize:vertical}
   <p id="askMsg" style="margin:0 0 18px;font-size:18px;font-weight:600;white-space:pre-line"></p>
   <div class="foot"><div class="r"><button class="btn ghost" id="askNo">Annuler</button><button class="btn danger" id="askYes" style="background:var(--late);color:#fff">Supprimer</button></div></div>
 </div></div>
+<div class="overlay" id="loveBox" style="z-index:40;align-items:center">
+  <div class="love">
+    <div class="lv-top">Message du jour</div>
+    <div class="lv-heart">♡</div>
+    <p class="lv-q" id="loveText"></p>
+    <p class="lv-s" id="loveSig"></p>
+    <button class="btn primary" id="loveOk">Bonne journée ♡</button>
+  </div>
+</div>
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">Annuler</button></div>
 <input type="file" id="importFile" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
 
@@ -500,7 +519,7 @@ function render(){
   const late = open.filter(x=>x.origDue).length, today = open.filter(x=>x.due===t).length, urg = open.filter(x=>x.prio==='urgent').length;
   document.title = (today ? `(${today}) ` : '') + 'Mes tâches';
   const dt = new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
-  $('#today').textContent = dt.charAt(0).toUpperCase()+dt.slice(1);
+  $('#today').innerHTML = esc(dt.charAt(0).toUpperCase()+dt.slice(1)) + '<button class="lovelink" id="loveAgain" title="Revoir le message du jour">♡</button>';
 
   $('#summary').innerHTML = `
     <button class="sum late ${ui.date==='late'?'on':''}" data-sum="late"><b>${late}</b><span>Reportées</span></button>
@@ -1134,6 +1153,28 @@ $('#importFile').addEventListener('change', e=>{
   r.readAsText(f); e.target.value='';
 });
 
+/* ---------- Message d'amour du matin (de Pierre & Alma) ---------- */
+const LOVE = [{"t": "Chaque élève que tu aides aujourd'hui a de la chance. Nous, on a cette chance tous les jours.", "s": "Pierre & Alma 💛"}, {"t": "Tu es la plus belle chose qui me soit arrivée. Alma est la deuxième, et c'est grâce à toi.", "s": "Pierre"}, {"t": "Maman, ce soir je te fais un câlin si fort que tu oublieras la journée.", "s": "Alma (traduit par Papa)"}, {"t": "Le courage, ce n'est pas de ne jamais être fatiguée. C'est de sourire quand même. Tu fais ça chaque jour, et on t'admire.", "s": "Pierre & Alma"}, {"t": "Aujourd'hui, garde la tête haute : quelque part, une petite fille dit « Maman » en pensant à toi.", "s": "Alma & Papa"}, {"t": "Tu apaises les conflits, tu écoutes les ados, tu tiens la maison… et tu restes la plus douce. Je t'aime.", "s": "Pierre"}, {"t": "Les journées passent vite, l'amour qu'on a pour toi reste.", "s": "Pierre & Alma 💛"}, {"t": "Kilomètre après kilomètre, tu y arrives toujours : au collège comme sur la route du semi. On sera sur la ligne d'arrivée.", "s": "Tes deux supporters"}, {"t": "Une journée commence, et deux cœurs à la maison battent déjà pour toi.", "s": "Pierre & Alma"}, {"t": "Ta patience est un super-pouvoir. Ton sourire aussi. Aujourd'hui, utilise les deux sans compter.", "s": "Pierre"}, {"t": "Maman, tu es mon endroit préféré du monde.", "s": "Alma 🧸"}, {"t": "Il y a des gens qui rendent les autres meilleurs sans même s'en rendre compte. Tu en fais partie.", "s": "Pierre & Alma"}, {"t": "Si la journée devient lourde, souviens-toi : ce soir, deux paires de bras t'attendent.", "s": "Pierre & Alma 💛"}, {"t": "Je ne sais pas comment tu fais pour tout porter avec autant de grâce. Je sais juste que je t'aime un peu plus chaque jour.", "s": "Pierre"}, {"t": "Aujourd'hui, j'ai appris un nouveau mot. Mais mon préféré, ça reste « Maman ».", "s": "Alma"}, {"t": "Tu n'as pas besoin d'être parfaite. Tu es déjà exactement celle qu'on aime.", "s": "Pierre & Alma"}, {"t": "Ce que tu sèmes chez tes élèves poussera longtemps après eux. Ce que tu sèmes chez nous aussi.", "s": "Pierre"}, {"t": "Respire, souris, fonce. Tu as toute une équipe derrière toi.", "s": "L'équipe Pierre & Alma 💪"}, {"t": "Le plus beau cadeau que j'ai fait à Alma, c'est toi comme maman.", "s": "Pierre"}, {"t": "Maman, quand tu rentres, la maison s'allume.", "s": "Alma 💡"}, {"t": "Tu es forte, tu es juste, tu es douce. Le collège a de la chance, et nous encore plus.", "s": "Pierre & Alma"}, {"t": "Une tâche après l'autre, un sourire après l'autre. Tu vas assurer, comme toujours.", "s": "Pierre"}, {"t": "Je t'aime pour mille raisons. Aujourd'hui, c'est pour ta façon de ne jamais abandonner personne.", "s": "Pierre 💛"}, {"t": "Bisous mouillés et doudou prêté pour la journée. Prends soin de toi, Maman.", "s": "Alma"}, {"t": "Le bonheur, c'est simple : toi, Alma, et nos soirées à trois.", "s": "Pierre"}, {"t": "Personne ne voit tout ce que tu fais. Nous, on le voit. Merci.", "s": "Pierre & Alma"}, {"t": "Tu es la boussole de notre petite famille. Bonne route aujourd'hui.", "s": "Pierre & Alma 🧭"}, {"t": "Même les jours difficiles ont une fin. Et à la fin, il y a nous.", "s": "Pierre & Alma"}, {"t": "Maman, tu me fais rire, tu me consoles, tu me portes. Aujourd'hui, c'est moi qui t'envoie de la force.", "s": "Alma 💪"}, {"t": "Ta bienveillance change des vies, une conversation à la fois.", "s": "Pierre"}, {"t": "Je suis fier de toi. Hier, aujourd'hui, demain.", "s": "Pierre"}, {"t": "Il paraît que les super-héroïnes n'existent pas. Alma et moi, on a la preuve du contraire.", "s": "Pierre & Alma 🦸‍♀️"}, {"t": "Prends une seconde pour toi aujourd'hui. Tu la mérites plus que personne.", "s": "Pierre"}, {"t": "Le monde a besoin de gens comme toi. Nous, on a juste besoin de toi.", "s": "Pierre & Alma 💛"}, {"t": "Maman, je t'ai gardé mon plus beau sourire pour ce soir.", "s": "Alma 😊"}, {"t": "Tu transformes les journées compliquées en histoires qu'on raconte en riant le soir. Merci d'être toi.", "s": "Pierre"}, {"t": "Courage pour aujourd'hui : chaque pas compte, même les petits.", "s": "Pierre & Alma"}, {"t": "Aimer, c'est te regarder vivre et me dire chaque fois : quelle chance j'ai.", "s": "Pierre"}, {"t": "Tu donnes tant aux autres. Ce matin, on te rend un peu de tout cet amour.", "s": "Pierre & Alma 💛"}, {"t": "Maman est la plus forte. C'est Papa qui l'a dit, et Papa a raison.", "s": "Alma"}, {"t": "Ta force tranquille rassure tout le monde, à commencer par nous.", "s": "Pierre"}, {"t": "Fais de ton mieux, et ton mieux sera largement suffisant. Il l'est toujours.", "s": "Pierre & Alma"}, {"t": "Il n'y a pas de plus belle maison que celle où tu es.", "s": "Pierre & Alma 🏡"}, {"t": "Je t'aime comme au premier jour. En fait, non : bien plus.", "s": "Pierre"}, {"t": "Maman, tu es ma personne préférée. Papa est jaloux, mais il est d'accord.", "s": "Alma"}, {"t": "Chaque matin où tu pars sauver des journées d'élèves, je suis fier de dire que tu es ma femme.", "s": "Pierre"}, {"t": "La journée sera ce que tu en feras, et tu fais toujours de belles choses.", "s": "Pierre & Alma"}, {"t": "Sois douce avec toi-même aujourd'hui, comme tu l'es avec tout le monde.", "s": "Pierre 💛"}, {"t": "Une maman qui court, qui travaille, qui aime, qui rit… Tu es une inspiration.", "s": "Pierre & Alma 🏃‍♀️"}, {"t": "Maman, j'ai rangé un câlin dans ta poche. Il est pour quand tu en auras besoin.", "s": "Alma"}, {"t": "Merci pour la vie qu'on construit ensemble, brique par brique, sourire par sourire.", "s": "Pierre"}, {"t": "Tu n'es jamais seule : on est dans chacun de tes pas.", "s": "Pierre & Alma"}, {"t": "Ton rire est la musique préférée de la maison.", "s": "Pierre & Alma 🎶"}, {"t": "Les élèves se souviendront de toi comme de la personne qui croyait en eux. Nous, on croit en toi.", "s": "Pierre"}, {"t": "Aujourd'hui, rappelle-toi combien tu es aimée. Beaucoup. Énormément. À l'infini.", "s": "Pierre & Alma ♾️"}, {"t": "Maman, tu es belle, tu sens bon, et tu fais les meilleurs câlins. Voilà.", "s": "Alma"}, {"t": "Le temps passe, et je tombe encore amoureux de toi, tous les jours.", "s": "Pierre"}, {"t": "Une grande inspiration, et c'est parti. On t'attend ce soir avec impatience.", "s": "Pierre & Alma"}, {"t": "Tu es la preuve que la douceur et la force peuvent aller ensemble.", "s": "Pierre"}, {"t": "Bonne journée à la meilleure maman et à la plus belle femme du monde. Oui, c'est la même personne.", "s": "Pierre & Alma 💛"}];
+const LOVEKEY = 'mes-taches-cpe-love';
+function loveOfDay(){
+  const d = new Date(); const n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+  return LOVE[((n % LOVE.length) + LOVE.length) % LOVE.length];   // même message sur tous les appareils, pas de répétition avant 60 jours
+}
+function showLove(){
+  const m = loveOfDay();
+  $('#loveText').textContent = '« ' + m.t + ' »';
+  $('#loveSig').textContent = m.s;
+  $('#loveBox').classList.add('show');
+}
+function maybeLove(){
+  let last = ''; try{ last = localStorage.getItem(LOVEKEY)||''; }catch(e){}
+  if(last !== TODAY()){ try{ localStorage.setItem(LOVEKEY, TODAY()); }catch(e){} setTimeout(showLove, 350); }
+}
+$('#loveOk').addEventListener('click', ()=>$('#loveBox').classList.remove('show'));
+$('#loveBox').addEventListener('mousedown', e=>{ if(e.target.id==='loveBox') $('#loveBox').classList.remove('show'); });
+document.addEventListener('click', e=>{ if(e.target.id==='loveAgain') showLove(); });
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) maybeLove(); });
+
 /* ---------- Confirmation intégrée (les fenêtres du navigateur peuvent être bloquées) ---------- */
 let askFn = null;
 function ask(msg, yes, fn){ $('#askMsg').textContent = msg; $('#askYes').textContent = yes||'Supprimer'; askFn = fn; $('#askBox').classList.add('show'); }
@@ -1168,6 +1209,7 @@ setInterval(()=>{ if(!$('#overlay').classList.contains('show')) render(); }, 600
 
 const moved = rollover();
 render();
+maybeLove();
 setSync(syncState); scheduleSync(0);
 if(moved) toast(`${moved} tâche${moved>1?'s':''} non terminée${moved>1?'s':''} reportée${moved>1?'s':''} à aujourd'hui`);
 })();
